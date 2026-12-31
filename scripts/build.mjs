@@ -1,0 +1,41 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {build} from 'esbuild';
+import {createHash} from 'node:crypto';
+import {createCanvas,loadImage} from '@napi-rs/canvas';
+import './fetch-assets.mjs';
+const root=path.resolve(import.meta.dirname,'..'),dist=path.join(root,'dist');
+await fs.mkdir(dist,{recursive:true});
+await fs.cp(path.join(root,'public'),dist,{recursive:true});
+const icon=await loadImage(await fs.readFile(path.join(root,'public/icon.svg')));
+for(const size of [192,512]){const c=createCanvas(size,size);c.getContext('2d').drawImage(icon,0,0,size,size);await fs.writeFile(path.join(dist,`icon-${size}.png`),c.toBuffer('image/png'));}
+await fs.mkdir(path.join(dist,'assets'),{recursive:true});
+const shared={bundle:true,format:'esm',platform:'browser',target:['safari17','chrome120'],minify:true,legalComments:'linked',logLevel:'warning'};
+await build({...shared,entryPoints:[path.join(root,'src/app.mjs')],outfile:path.join(dist,'app.js')});
+await build({...shared,define:{process:'undefined'},external:['fs','path'],entryPoints:[path.join(root,'src/protect-worker.mjs')],outfile:path.join(dist,'assets/protect-worker.js')});
+const copy=async(from,to)=>{await fs.mkdir(path.dirname(to),{recursive:true});await fs.cp(from,to,{recursive:true});};
+const moduleRoot=path.join(root,'node_modules');
+await copy(path.join(moduleRoot,'pdfjs-dist/legacy/build/pdf.worker.mjs'),path.join(dist,'assets/pdf.worker.mjs'));
+for(const name of ['cmaps','standard_fonts','wasm'])await copy(path.join(moduleRoot,'pdfjs-dist',name),path.join(dist,'assets',name==='wasm'?'pdfjs-wasm':name));
+await copy(path.join(moduleRoot,'tesseract.js/dist/worker.min.js'),path.join(dist,'assets/tesseract/worker.min.js'));
+const core=path.join(moduleRoot,'tesseract.js-core');
+for(const name of await fs.readdir(core))if(name.endsWith('.wasm.js')||name.endsWith('.wasm'))await copy(path.join(core,name),path.join(dist,'assets/tesseract/core',name));
+for(const lang of ['jpn','eng'])await copy(path.join(root,'vendor',lang+'.traineddata'),path.join(dist,'assets/tesseract/lang',lang+'.traineddata'));
+await copy(path.join(root,'vendor/NotoSansJP.ttf'),path.join(dist,'assets/NotoSansJP.ttf'));
+await copy(path.join(moduleRoot,'@neslinesli93/qpdf-wasm/dist/qpdf.wasm'),path.join(dist,'assets/qpdf.wasm'));
+const licenses=[['pdf-lib','LICENSE.md'],['pdfjs-dist','LICENSE'],['tesseract.js','LICENSE.md'],['tesseract.js-core','LICENSE']];
+let notices='DriveScan Web third-party notices\n\n';
+for(const [pkg,file]of licenses){try{notices+=`\n--- ${pkg} ---\n`+await fs.readFile(path.join(moduleRoot,pkg,file),'utf8');}catch{throw Error(`Missing license: ${pkg}/${file}`);}}
+for(const file of ['NotoSansJP-OFL.txt','qpdf-LICENSE.txt','qpdf-NOTICE.txt','fontkit-LICENSE.txt'])notices+=`\n--- ${file} ---\n`+await fs.readFile(path.join(root,'vendor',file),'utf8');
+notices+='\nqpdf-wasm wrapper: ISC license, https://github.com/neslinesli93/qpdf-wasm\n';
+await fs.writeFile(path.join(dist,'THIRD_PARTY_NOTICES.txt'),notices);
+await fs.writeFile(path.join(dist,'.nojekyll'),'');
+const digest=createHash('sha256').update(await fs.readFile(path.join(dist,'app.js'))).digest('hex').slice(0,12);
+const shell=['./','./index.html','./style.css','./app.js','./icon.svg','./manifest.webmanifest','./guide.html','./privacy.html'];
+await fs.writeFile(path.join(dist,'sw.js'),`const CACHE='drivescan-${digest}';
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(${JSON.stringify(shell)})));self.skipWaiting();});
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(names=>Promise.all(names.filter(n=>n.startsWith('drivescan-')&&n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim()));});
+self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==self.location.origin||!u.pathname.startsWith(new URL('./',self.location.href).pathname))return;
+if(e.request.mode==='navigate'){e.respondWith(fetch(e.request).then(r=>{if(r.ok)caches.open(CACHE).then(c=>c.put(e.request,r.clone()));return r;}).catch(()=>caches.match(e.request).then(r=>r||caches.match('./index.html'))));return;}
+e.respondWith(caches.open(CACHE).then(async c=>{const saved=await c.match(e.request);if(saved)return saved;const r=await fetch(e.request);if(r.ok)c.put(e.request,r.clone()).catch(()=>{});return r;}));});\n`);
+console.log('Built DriveScan Web for Safari 17+ and modern browsers.');

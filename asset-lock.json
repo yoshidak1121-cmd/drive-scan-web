@@ -1,0 +1,37 @@
+{
+  "NotoSansJP.ttf": {
+    "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf",
+    "sha256": "c2f3b4d463500a2ddcd3849cded1fceeb9fd6d1c32e6cbecd568453ba50fc68f",
+    "bytes": 9589900
+  },
+  "NotoSansJP-OFL.txt": {
+    "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansjp/OFL.txt",
+    "sha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+    "bytes": 4388
+  },
+  "qpdf-NOTICE.txt": {
+    "url": "https://raw.githubusercontent.com/qpdf/qpdf/v12.2.0/NOTICE.md",
+    "sha256": "d590610848429da713cef608a0183dbf3c7726d738c3be6fa5b36c507444b645",
+    "bytes": 2729
+  },
+  "qpdf-LICENSE.txt": {
+    "url": "https://raw.githubusercontent.com/qpdf/qpdf/v12.2.0/LICENSE.txt",
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "bytes": 11358
+  },
+  "jpn.traineddata": {
+    "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/jpn.traineddata",
+    "sha256": "1f5de9236d2e85f5fdf4b3c500f2d4926f8d9449f28f5394472d9e8d83b91b4d",
+    "bytes": 2471260
+  },
+  "eng.traineddata": {
+    "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata",
+    "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+    "bytes": 4113088
+  },
+  "fontkit-LICENSE.txt": {
+    "url": "https://raw.githubusercontent.com/foliojs/fontkit/master/LICENSE",
+    "sha256": "cf22b8198f0886a8d4626121579114f23141070e1fceab02ab3c1c361e163440",
+    "bytes": 1077
+  }
+}
