@@ -1,4 +1,5 @@
 import {homography,mapPoint,validateCorners} from './core.mjs';
+import {validateCorrectionPlan} from './correction-plan.mjs';
 
 export function canvas(width,height) {
   const c=document.createElement('canvas'); c.width=Math.round(width); c.height=Math.round(height); return c;
@@ -20,10 +21,22 @@ export async function normalize(blob,maxEdge=1800) {
   const result=await toBlob(c,.94); c.width=c.height=0; return result;
 }
 
-export async function rotate(blob) {
-  const image=await decode(blob),c=canvas(image.naturalHeight,image.naturalWidth),ctx=c.getContext('2d');
-  ctx.translate(c.width/2,c.height/2);ctx.rotate(Math.PI/2);ctx.drawImage(image,-image.naturalWidth/2,-image.naturalHeight/2);
+export async function rotate(blob,degrees=90) {
+  if(!Number.isFinite(degrees))throw Error('回転角度が不正です。');
+  const angle=degrees*Math.PI/180,image=await decode(blob),cos=Math.abs(Math.cos(angle)),sin=Math.abs(Math.sin(angle));
+  const width=Math.ceil(image.naturalWidth*cos+image.naturalHeight*sin-1e-8),height=Math.ceil(image.naturalWidth*sin+image.naturalHeight*cos-1e-8);
+  const c=canvas(width,height),ctx=c.getContext('2d');
+  ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);
+  ctx.translate(c.width/2,c.height/2);ctx.rotate(angle);ctx.drawImage(image,-image.naturalWidth/2,-image.naturalHeight/2);
   const result=await toBlob(c,.94);c.width=c.height=0;return result;
+}
+
+export async function applyCorrectionPlan(blob,input){
+  const plan=validateCorrectionPlan(input);
+  if(plan.needsReview)return {blob,applied:false,needsReview:true};
+  const corrected=await crop(blob,plan.safeCorners,plan.brightness,plan.contrast,false);
+  const degrees=plan.rotation_clockwise+plan.deskew_degrees;
+  return {blob:Math.abs(degrees)>.1?await rotate(corrected,degrees):corrected,applied:true,needsReview:false};
 }
 
 export async function crop(blob,normalizedPoints,brightness=0,contrast=0,grayscale=false) {
